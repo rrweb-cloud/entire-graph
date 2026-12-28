@@ -3316,3 +3316,16 @@ func TestInitAgentsRefusesHardLinkWhoseCountASymlinkAliasInflates(t *testing.T) 
 		t.Fatalf(".git/config was written through a hard link:\n%s", after)
 	}
 }
+
+func TestInstallKeepsABlockAFormatterPadded(t *testing.T) {
+	repo := t.TempDir()
+	path := filepath.Join(repo, "AGENTS.md")
+	padded := "# Notes\n\n" + strings.Replace(strings.Replace(Pointer, agentPointerBegin+"\n", agentPointerBegin+"\n\n", 1), agentPointerEnd, "\n"+agentPointerEnd, 1)
+	if err := os.WriteFile(path, []byte(padded), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runInitAgentsForTest(t, repo)
+	if got := readFileForTest(t, path); got != padded {
+		t.Fatalf("AGENTS.md = %q, want %q", got, padded)
+	}
+}

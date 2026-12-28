@@ -2118,6 +2118,9 @@ func removePointerBlock(existing []byte, begin, end int) []byte {
 func renderPointerBlock(existing []byte, begin, end int, block string) []byte {
 	content := string(existing)
 	switch {
+	case begin >= 0 && end > begin && sameManagedBlock(content[begin:end+len(agentPointerEnd)], block):
+		// A Markdown formatter may pad the block with blank lines or convert its line endings.
+		// Rewriting it back would fight the formatter on every run, so an equal block is kept.
 	case begin >= 0 && end > begin:
 		content = content[:begin] + strings.TrimSuffix(block, "\n") + content[end+len(agentPointerEnd):]
 	case len(content) == 0:
@@ -2129,6 +2132,28 @@ func renderPointerBlock(existing []byte, begin, end int, block string) []byte {
 		content += "\n" + block
 	}
 	return []byte(content)
+}
+
+// sameManagedBlock reports whether the existing managed block (begin marker through end marker)
+// carries the same lines as block, ignoring blank lines at its edges and a carriage return at the
+// end of each line. Lines inside the block are compared exactly.
+func sameManagedBlock(existing, block string) bool {
+	lines := func(text string) []string {
+		text = strings.TrimSuffix(strings.TrimPrefix(text, agentPointerBegin), "\n")
+		text = strings.TrimSuffix(text, agentPointerEnd)
+		var out []string
+		for _, line := range strings.Split(text, "\n") {
+			out = append(out, strings.TrimSuffix(line, "\r"))
+		}
+		for len(out) > 0 && strings.TrimSpace(out[0]) == "" {
+			out = out[1:]
+		}
+		for len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+			out = out[:len(out)-1]
+		}
+		return out
+	}
+	return slices.Equal(lines(existing), lines(block))
 }
 
 // AgentsWired reports whether the agent instructions have been installed in
